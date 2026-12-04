@@ -92,6 +92,7 @@ const rateRules = {
   '/api/public/review': [10, 60 * 60_000],
   '/api/public/order-lookup': [20, 15 * 60_000],
   '/api/public/checkout': [20, 15 * 60_000],
+  '/api/public/checkout-review': [60, 15 * 60_000],
   '/api/public/paypal-capture': [20, 15 * 60_000],
   '/api/public/event': [300, 15 * 60_000],
   '/api/team/accept': [20, 15 * 60_000],
@@ -587,7 +588,8 @@ async function handlePublicApi(req, res, url) {
     catch(error){return sendJson(res,502,{error:error.message})}
   }
 
-  if (url.pathname === '/api/public/checkout' && req.method === 'POST') {
+  const reviewingOrder = url.pathname === '/api/public/checkout-review'
+  if ((reviewingOrder || url.pathname === '/api/public/checkout') && req.method === 'POST') {
     if (!body?.slug || !body?.buyer?.name || !body?.buyer?.email) return sendJson(res, 400, { error: 'Buyer name and email are required.' })
     if (!isValidEmail(body.buyer.email)) return sendJson(res, 400, { error: 'Enter a valid buyer email address.' })
     if (Array.isArray(body.items) && body.items.length > 100) return sendJson(res, 400, { error: 'Too many items in one order.' })
@@ -596,9 +598,25 @@ async function handlePublicApi(req, res, url) {
     if (!body.buyer.name) return sendJson(res, 400, { error: 'Buyer name and email are required.' })
     const store = await getPublishedStore(body.slug)
     if (!store) return sendJson(res, 404, { error: 'Store not found.' })
+    if (!Array.isArray(body.items) || !body.items.length) return sendJson(res, 400, { error: 'Your cart is empty.' })
+    const products = new Map((store.products || []).map(product => [String(product.id), product]))
+    for (const item of body.items) {
+      const product = products.get(String(item?.product_id))
+      if (!product || product.status !== 'Active' || product.variants?.length ||
+          !Number.isFinite(Number(product.price)) || Number(product.price) < 0) {
+        return sendJson(res, 409, { error: 'An item is unavailable. Refresh your cart and review your order.' })
+      }
+    }
     const totals = calculateCheckout(store, body)
     if (totals.inventoryIssues?.length) return sendJson(res, 409, { error: 'One or more products do not have enough inventory.', inventory_issues: totals.inventoryIssues })
     if (!totals.items.length) return sendJson(res, 400, { error: 'Cart is empty or products are unavailable.' })
+    if (body.discount_code && !totals.discountCode) {
+      return sendJson(res, 409, { error: 'This discount does not apply. Check the code or remove it.' })
+    }
+    if (reviewingOrder) return sendJson(res, 200, { totals })
+    if (body.expected_total !== undefined && body.expected_total !== totals.total) {
+      return sendJson(res, 409, { error: 'The total changed. Review the updated order before confirming.' })
+    }
     const result = await rpc('public_place_order', {
       p_slug: body.slug,
       p_name: body.buyer.name,
@@ -953,8 +971,12 @@ async function handleApi(req, res, url) {
     // drop custom pages that are already published.
     const live = await readPublishedRow(token, ownerId, siteId)
     if (!live.ok) return sendJson(res, 502, { error: 'Could not check what is currently live, so nothing was published. Please try again.' })
-    const snapshot = preparePublishSnapshot(body.snapshot, live.row?.snapshot || null)
+    const snapshot = preparePublishSnapshot(body.snapshot, live.row?.snapshot || null, body.publishDesign === true)
     if (!snapshot) return sendJson(res, 400, { error: 'Published snapshot is required.' })
+    const variantProduct = snapshot.products?.find(product => Array.isArray(product.variants) && product.variants.length)
+    if (variantProduct) {
+      return sendJson(res, 409, { error: 'Make “' + variantProduct.name + '” a draft and list each option separately before publishing. Variant checkout is unavailable during beta.' })
+    }
     const result = await supabaseFetch('/rest/v1/published_stores?on_conflict=workspace_id', {
       method: 'POST',
       headers: apiHeaders(token, { Prefer: 'resolution=merge-duplicates,return=representation' }),

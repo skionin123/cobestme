@@ -158,11 +158,37 @@ export async function createSite(values={}){
 }
 export async function deleteSite(id){ return request(`/api/sites/${id}`,{method:'DELETE'}) }
 
-export async function publishStore(payload) {
-  return request('/api/publish', {
-    method: 'POST',
-    body: JSON.stringify(payload)
+// All publish actions use the same fresh, site-scoped data. Never replace
+// a live catalog with an empty fallback from a partially loaded dashboard.
+export async function publishStore(payload, workspaceId) {
+  const siteId = String(workspaceId || '')
+  if (!siteId || siteId !== String(getActiveSiteId())) {
+    throw new Error('The selected shop has changed. Reload before publishing.')
+  }
+  const headers = { 'x-cobest-site-id': siteId }
+  const resources = ['products', 'discounts', 'collections', 'blog_posts', 'product_reviews', 'media_assets']
+  const rows = await Promise.all(resources.map(async resource => {
+    const data = await request('/api/data/' + resource, { headers })
+    if (!Array.isArray(data)) throw new Error('Could not load ' + resource + '. Please retry publishing.')
+    return data
+  }))
+  const [products, discounts, collections, posts, reviews, media] = rows
+  const snapshot = {
+    ...payload.snapshot,
+    products: products.filter(product => product.status === 'Active'),
+    discounts, collections, media,
+    blog_posts: posts.filter(post => post.status === 'Published'),
+    reviews: reviews.filter(review => review.status === 'Approved')
+  }
+  if (siteId !== String(getActiveSiteId())) {
+    throw new Error('The selected shop has changed. Reload before publishing.')
+  }
+  const result = await request('/api/publish', {
+    method: 'POST', headers,
+    body: JSON.stringify({ ...payload, snapshot })
   })
+  if (!result?.ok || !result.store_url) throw new Error('Publishing was not confirmed. Check your live shop before retrying.')
+  return result
 }
 
 /** What is live right now: which homepage visitors see and whether custom pages are published. */

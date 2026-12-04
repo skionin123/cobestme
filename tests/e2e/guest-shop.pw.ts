@@ -1,11 +1,21 @@
 import {expect,test} from '@playwright/test'
 
+test('signup and the guest demo have distinct entry points',async({page})=>{
+  await page.goto('/')
+  await page.locator('.lp-hero').getByRole('button',{name:'Create my shop'}).click()
+  await expect(page.getByRole('heading',{name:'Start with CoBest'})).toBeVisible()
+  await page.goto('/demo')
+  await page.getByRole('link',{name:'Create a real shop'}).click()
+  await expect(page.getByRole('heading',{name:'Start with CoBest'})).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+})
+
 test('guest can save, publish and reopen a browser-only demo without an account',async({page,context,browser})=>{
   const requests:string[]=[]
   await context.route('**/api/**',route=>{requests.push(route.request().url());return route.abort()})
   await page.setViewportSize({width:390,height:844})
   await page.goto('/')
-  await page.locator('.lp-hero').getByRole('button',{name:'Create my shop'}).click()
+  await page.locator('.lp-hero').getByRole('link',{name:'Try the demo'}).click()
   // The demo carries the same moving 3D pictures as the rest of CoBest, with its own pause link.
   await expect(page.locator('.guest-title .i3d-still')).toHaveAttribute('src','/images/3d/rocket.webp')
   await expect(page.getByRole('button',{name:'Pause animations'})).toBeVisible()

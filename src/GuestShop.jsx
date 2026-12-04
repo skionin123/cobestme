@@ -83,6 +83,7 @@ export default function GuestShop({preview}){
     <header><a href={preview?'/demo':'/'}>{preview?'← Back to demo':'← CoBest'}</a><span>Guest demo</span></header>
     {!preview&&<div className="guest-title"><h1>Try your shop</h1><Icon3D name="rocket" size={84}/></div>}
     <p>{preview?'This storefront preview is visible in this browser only.':'Test creating a shop and publishing products. Your demo is saved in this browser, including after a refresh.'}</p>
+    <p><a href="/?mode=signup">Create a real shop</a> with an account. Demo products and designs stay in this browser.</p>
     {error?<p role="alert">{error}</p>:!shop?<p role="status">Loading demo…</p>:preview?
       (shop.published?<StorefrontDesign name={shop.published.name} design={shop.published.design} products={shop.published.products} currency="PHP"/>:<p>Publish a product in the demo to see it here.</p>):
       <ShopLaunch key={shop.name} demo ready publishReady currency="PHP" products={shop.products}
