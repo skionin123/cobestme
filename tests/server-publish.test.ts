@@ -8,6 +8,16 @@ const visual=(name='Home')=>({name:'Site',pages:[{id:'p1',name,slug:'',root:{}}]
 const shopDesign={theme:'market',headline:'Fresh bread'}
 
 describe('what goes live when a merchant publishes',()=>{
+  it('publishes a saved design only on an explicit design release',()=>{
+    const draft={theme:'atelier',heading:'Unfinished'}
+    const incoming={editor:{shopDesign:draft}}
+    expect(preparePublishSnapshot(incoming).editor.shopDesign).toBeUndefined()
+    const live={editor:{shopDesign}}
+    expect(preparePublishSnapshot(incoming,live).editor.shopDesign).toEqual(shopDesign)
+    expect(preparePublishSnapshot({visual_project:visual(),editor:{}},live).editor.shopDesign).toEqual(shopDesign)
+    expect(preparePublishSnapshot(incoming,live,true).editor.shopDesign).toEqual(draft)
+  })
+
   it('never publishes the Advanced editor draft from a shop or settings publish',()=>{
     const incoming={products:[],editor:{shopDesign,visualBuilderProject:visual('Draft home')}}
     const out=preparePublishSnapshot(incoming,null)
@@ -79,7 +89,7 @@ describe('what goes live when a merchant publishes',()=>{
   })
 
   it('removes editor history that visitors do not need',()=>{
-    const out=preparePublishSnapshot({editor:{shopDesign,previousShopDesign:{theme:'atelier'}}},null)
+    const out=preparePublishSnapshot({editor:{shopDesign,previousShopDesign:{theme:'atelier'}}},null,true)
     expect(out.editor.previousShopDesign).toBeUndefined()
     expect(out.editor.shopDesign).toEqual(shopDesign)
   })
@@ -109,7 +119,7 @@ describe('the live site does not depend on which keys the database passes on',()
   // The function that serves published stores lives in the database, not in
   // this repository. Whether it returns the whole snapshot or only the parts
   // the first version of the public page used, visitors must see the same.
-  const published=preparePublishSnapshot({editor:{shopDesign},visual_project:visual('About us'),home_source:'storefront',products:[]},null)
+  const published=preparePublishSnapshot({editor:{shopDesign},visual_project:visual('About us'),home_source:'storefront',products:[]},null,true)
   const onlyOldKeys=(snapshot:any)=>{const {visual_project:_pages,home_source:_home,...rest}=snapshot;return rest}
 
   it('keeps the shop as the homepage and still finds the custom pages',()=>{
@@ -120,7 +130,7 @@ describe('the live site does not depend on which keys the database passes on',()
     }
   })
   it('keeps a custom homepage custom',()=>{
-    const custom=preparePublishSnapshot({editor:{shopDesign},visual_project:visual('Home'),home_source:'custom'},null)
+    const custom=preparePublishSnapshot({editor:{shopDesign},visual_project:visual('Home'),home_source:'custom'},null,true)
     expect(homeSourceOf(onlyOldKeys(custom))).toBe('custom')
   })
   it('sends visitors one copy of the pages either way',()=>{

@@ -1012,7 +1012,7 @@ function Auth({variant='login',onSuccess,onBack,onSwitch,onForgot}) {
     finally { setBusy(false) }
   }
 
-  return <div className="auth-page"><AuthArt kind={signup?'signup':'login'}/><div className="auth-top"><button onClick={onBack}><ArrowLeft size={16}/> Back</button><Logo/></div><form className="auth-card" onSubmit={submit}><p className="overline">{signup?'CREATE YOUR ACCOUNT':'WELCOME BACK'}</p><h1>{signup?'Start with CoBest':'Log in to CoBest'}</h1><p>{signup?'Create an account, then build your business brief and storefront.':'Manage your website, products, customers, and store.'}</p>{error&&<div className="auth-message auth-error">{error}</div>}{message&&<div className="auth-message auth-success">{message}</div>}<Field label="Email address"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@business.com" required/></Field><Field label="Password"><div className="password-input-wrap"><input type={showPassword?'text':'password'} minLength="8" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Minimum 8 characters" autoComplete={signup?'new-password':'current-password'} required/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></div></Field><Button type="submit" disabled={busy}>{busy?'Please wait…':signup?'Create account':'Log in'}</Button>{!signup&&<div className="auth-recovery-row"><button type="button" className="auth-link" onClick={onForgot}>Forgot password?</button><span>Reset your password securely on cobest.me.</span></div>}<div className="auth-divider"><span>{signup?'Already have an account?':'New to CoBest?'}</span></div><Button type="button" variant="secondary" onClick={onSwitch}>{signup?'Log in':'Create an account'}</Button></form><MotionToggle className="auth-motion"/></div>
+  return <div className="auth-page"><AuthArt kind={signup?'signup':'login'}/><div className="auth-top"><button onClick={onBack}><ArrowLeft size={16}/> Back</button><Logo/></div><form className="auth-card" onSubmit={submit}><p className="overline">{signup?'CREATE YOUR ACCOUNT':'WELCOME BACK'}</p><h1>{signup?'Start with CoBest':'Log in to CoBest'}</h1><p>{signup?'Name your shop, add a product and publish your storefront.':'Manage your website, products, customers, and store.'}</p>{error&&<div className="auth-message auth-error">{error}</div>}{message&&<div className="auth-message auth-success">{message}</div>}<Field label="Email address"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@business.com" required/></Field><Field label="Password"><div className="password-input-wrap"><input type={showPassword?'text':'password'} minLength="8" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Minimum 8 characters" autoComplete={signup?'new-password':'current-password'} required/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide':'Show'}</button></div></Field><Button type="submit" disabled={busy}>{busy?'Please wait…':signup?'Create account':'Log in'}</Button>{!signup&&<div className="auth-recovery-row"><button type="button" className="auth-link" onClick={onForgot}>Forgot password?</button><span>Reset your password securely on cobest.me.</span></div>}<div className="auth-divider"><span>{signup?'Already have an account?':'New to CoBest?'}</span></div><Button type="button" variant="secondary" onClick={onSwitch}>{signup?'Log in':'Create an account'}</Button></form><MotionToggle className="auth-motion"/></div>
 }
 
 export default function App() {
@@ -1073,6 +1073,12 @@ export default function App() {
       if(isAuthenticated()){
         acceptTeamInvite(invite).then(()=>{localStorage.removeItem('cobest-pending-invite');window.history.replaceState({},document.title,'/');setMode('app');setPage('dashboard')}).catch(()=>setMode('login'))
       }else setMode('login')
+      return
+    }
+    if(queryMode==='signup'){
+      window.history.replaceState({},document.title,'/')
+      setMode(isAuthenticated()?'app':'signup')
+      setPage('dashboard')
       return
     }
     if(['app','onboarding'].includes(mode) && !isAuthenticated()) setMode('landing')
@@ -1175,7 +1181,7 @@ export default function App() {
     setEditor(prev=>({...prev,pageContent:{...(prev.pageContent||{}),...Object.fromEntries(nextPages.filter(p=>p!=='Home'&&!prev.pageContent?.[p]).map(p=>[p,{title:p,body:'',blocks:[]}]))}}))
     setMode('app'); setPage('dashboard'); window.scrollTo(0,0)
   }
-  const start = () => {if(isAuthenticated()){setMode('app');setPage('dashboard')}else window.location.assign('/demo');window.scrollTo(0,0)}
+  const start = () => {if(isAuthenticated()){setMode('app');setPage('dashboard')}else setMode('signup');window.scrollTo(0,0)}
   const authSuccess=async()=>{const invite=localStorage.getItem('cobest-pending-invite');if(invite){try{await acceptTeamInvite(invite);localStorage.removeItem('cobest-pending-invite');window.history.replaceState({},document.title,'/')}catch{}}setMode('app');setPage('dashboard');window.scrollTo(0,0)}
   const signOut=async()=>{ await logout(); setMode('landing'); setPage('website') }
   const switchSite=id=>{if(!id||String(id)===String(getActiveSiteId()))return;setActiveSiteId(id);window.location.reload()}
@@ -1267,6 +1273,7 @@ export default function App() {
     const publicEditor={...safeEditor}
     delete publicEditor.visualBuilderProject
     delete publicEditor.previousShopDesign
+    delete publicEditor.shopDesign
     return {
       onboarding:safeOnboarding,
       editor:publicEditor,
@@ -1299,9 +1306,8 @@ export default function App() {
       // Version history stays in the editor; visitors only need the pages.
       visual_project:{...project,versions:[]},
       home_source:homeSource==='storefront'?'storefront':'custom',
-      pages:project.pages.filter(p=>!p.isCollectionTemplate).map(p=>p.name)
     })
-    const result=await publishStore({slug:workspace?.slug,custom_domain:workspace?.custom_domain,snapshot})
+    const result=await publishStore({slug:workspace.slug,custom_domain:workspace.custom_domain,snapshot},workspace.id)
     if(!result?.ok||!result?.store_url)throw new Error('Publishing was not confirmed. Check your site settings and try again.')
     rememberLive(result)
     setWorkspace(prev=>({...prev,is_published:true,slug:result.slug||prev?.slug}))
@@ -1325,11 +1331,9 @@ export default function App() {
   // server keeps whichever homepage is live.
   const publishShop=async(design,{homeSource}={})=>{
     if(!workspace?.id||!cloudReady||!catalogReady)throw new Error('Reload your shop before publishing.')
-    const catalog=await listResource('products')
-    if(!Array.isArray(catalog))throw new Error('Could not load the latest products for publishing.')
-    const snapshot=publishSnapshot(catalog.filter(product=>product.status==='Active'),homeSource?{home_source:homeSource}:{})
+    const snapshot=publishSnapshot(products,homeSource?{home_source:homeSource}:{})
     if(design)snapshot.editor={...snapshot.editor,shopDesign:design}
-    const result=await publishStore({slug:workspace.slug,custom_domain:workspace.custom_domain,snapshot})
+    const result=await publishStore({slug:workspace.slug,custom_domain:workspace.custom_domain,snapshot,publishDesign:Boolean(design)},workspace.id)
     if(!result?.ok||!result.store_url)throw new Error('Publishing was not confirmed. Try again.')
     rememberLive(result)
     setWorkspace(prev=>({...prev,is_published:true,slug:result.slug}))

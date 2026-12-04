@@ -22,6 +22,13 @@ describe('checkout calculation',()=>{
     expect(Number.isFinite(x.total)).toBe(true)
   })
 
+  it('checks the combined stock for repeated product lines',()=>{
+    const items=[{product_id:1,quantity:3},{product_id:'1',quantity:3}]
+    expect(calculateCheckout(store,{items}).inventoryIssues).toEqual([
+      {product_id:1,name:'Starter',requested:6,available:5}
+    ])
+  })
+
   it('rejects quantities above available inventory',()=>{
     const x=calculateCheckout(store,{items:[{product_id:1,quantity:6}]})
     expect(x.items).toHaveLength(0)

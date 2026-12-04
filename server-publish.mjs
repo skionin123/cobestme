@@ -43,7 +43,7 @@ export function homeSourceOf(snapshot) {
  *   that are already live, and keeps the current homepage choice.
  * - Only Active products are published.
  */
-export function preparePublishSnapshot(incoming, existing = null) {
+export function preparePublishSnapshot(incoming, existing = null, publishDesign = false) {
   if (!isObject(incoming)) return null
   const next = { ...incoming }
   const editor = isObject(incoming.editor) ? { ...incoming.editor } : {}
@@ -52,6 +52,12 @@ export function preparePublishSnapshot(incoming, existing = null) {
   delete editor.visualBuilderProject
   delete editor.homeSource
   delete editor.previousShopDesign
+  // "Save design" writes a workspace draft. Only "Publish design" may
+  // replace the live storefront, even when publishing custom pages.
+  if (!publishDesign || !isObject(editor.shopDesign)) {
+    delete editor.shopDesign
+    if (isObject(existing?.editor?.shopDesign)) editor.shopDesign = existing.editor.shopDesign
+  }
   next.editor = editor
 
   const explicit = isObject(incoming.visual_project) && Array.isArray(incoming.visual_project.pages) && incoming.visual_project.pages.length

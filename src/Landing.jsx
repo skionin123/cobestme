@@ -23,18 +23,18 @@ const features=[
 ]
 
 const plans=[
-  {name:'Free',price:'₱0',unit:'/ month',note:'For setting up your shop and getting it ready.',
-    items:['1 website','Guided onboarding','Website brief','Visual website builder','CoBest storefront address'],cta:'Start free'},
-  {name:'Launch',price:'₱990',unit:'/ site / month',note:'For shops ready to sell and run every day.',featured:true,
+  {name:'Free',price:'₱0',unit:'/ month',note:'Open your shop and take pay-later orders during the beta.',
+    items:['1 website','Storefront editor','Product catalog','Manual orders','CoBest storefront address'],cta:'Start free'},
+  {name:'Launch',price:'₱990',unit:'/ site / month',note:'Planned for shops that need a custom domain.',
     items:['Everything in Free','Custom domain','Products and inventory','Orders and customers','Remove CoBest branding'],cta:'Get started'},
-  {name:'Growth',price:'₱2,490',unit:'/ site / month',note:'For growing shops that need more people, reporting and support.',
+  {name:'Growth',price:'₱2,490',unit:'/ site / month',note:'Planned for growing teams.',
     items:['Everything in Launch','Team access','Advanced analytics','Priority support','Additional publishing controls'],cta:'Get started'},
 ]
 
 const faqs=[
   ['Do I need to know how to code?','No. You choose a theme, type your words and add photos. Everything is point and click.'],
-  ['How much does it cost?','Building your shop is free. Paid plans start at ₱990 per site per month, when you want your own domain and more.'],
-  ['Can I use my own domain name?','Yes, on the Launch and Growth plans. Every shop also gets a free CoBest address you can share right away.'],
+  ['How much does it cost?','The beta is free. Customers can place orders and arrange payment with you. Paid subscriptions are planned.'],
+  ['Can I use my own domain name?','Start with your CoBest link. Custom domains currently need manual setup with CoBest and your DNS provider.'],
   ['Does my shop work on phones?','Yes. Every theme adjusts to phones, tablets and computers, and you can check each size before you publish.'],
   ['Can I change my design later?','Yes. Change the theme, words, colours and photos whenever you like, then publish again. Your products and orders stay as they are.'],
   ['Where do customer messages go?','Messages sent through your shop’s contact form arrive in your CoBest Inbox.'],
@@ -120,7 +120,7 @@ export default function Landing({ onStart, onLogin }){
             <p>Add your products, choose a look, and share one link on Facebook, Instagram or Messenger. Customers can browse and order from any phone.</p>
             <div className="lp-actions">
               <button type="button" className="lp-btn lp-btn-primary" onClick={onStart}>Create my shop</button>
-              <a className="lp-btn lp-btn-quiet" href="#themes">See the themes</a>
+              <a className="lp-btn lp-btn-quiet" href="/demo">Try the demo</a>
             </div>
             <ul className="lp-assurance"><li><Check size={16} aria-hidden="true"/>Free to start</li><li><Check size={16} aria-hidden="true"/>No coding</li><li><Check size={16} aria-hidden="true"/>Prices in pesos</li></ul>
           </div>
@@ -183,8 +183,8 @@ export default function Landing({ onStart, onLogin }){
       <section className="lp-pricing" id="pricing" aria-labelledby="lp-pricing-title">
         <div className="lp-wrap">
           <div className="lp-section-head">
-            <h2 id="lp-pricing-title">Free to start. Upgrade when you’re ready.</h2>
-            <p>Build and preview your shop without a card. Prices are in Philippine pesos.</p>
+            <h2 id="lp-pricing-title">Free during beta</h2>
+            <p>No card required. Launch and Growth prices are tentative. Online payments are unavailable during beta.</p>
           </div>
           <div className="lp-plan-grid">{plans.map(plan=><article key={plan.name} className={'lp-plan'+(plan.featured?' is-featured':'')}>
             {plan.featured&&<span className="lp-plan-badge">Most popular</span>}
@@ -192,7 +192,9 @@ export default function Landing({ onStart, onLogin }){
             <p className="lp-plan-price"><strong>{plan.price}</strong><span>{plan.unit}</span></p>
             <p className="lp-plan-note">{plan.note}</p>
             <ul>{plan.items.map(item=><li key={item}><Check size={16} aria-hidden="true"/>{item}</li>)}</ul>
-            <button type="button" className={'lp-btn '+(plan.featured?'lp-btn-primary':'lp-btn-outline')} onClick={onStart}>{plan.cta}</button>
+            {plan.name==='Free'
+              ? <button type="button" className="lp-btn lp-btn-primary" onClick={onStart}>Start free</button>
+              : <span>Coming soon</span>}
           </article>)}</div>
         </div>
       </section>

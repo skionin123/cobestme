@@ -164,8 +164,11 @@ export default function PublicStore({slug:slugProp,host}) {
   const policyPages=[store?.settings?.privacyPolicy&&'Privacy',store?.settings?.termsPolicy&&'Terms',store?.settings?.refundPolicy&&'Refund Policy'].filter(Boolean)
   const pages=pageNamesOf(store)
   const visualPage=visualProject?(visualPages.find(p=>p.name===page&&(page!=='Home'||customHome))||(page==='Home'&&customHome?visualPages.find(p=>p.slug==='/'||p.id===visualProject.activePageId)||visualPages[0]:null)):null
-  const headerMenu=Array.isArray(store?.editor?.header?.menu)&&store.editor.header.menu.length?store.editor.header.menu:pages.filter(p=>p!=='Home').slice(0,5)
-  const footerMenu=Array.isArray(store?.editor?.footer?.menu)&&store.editor.footer.menu.length?store.editor.footer.menu:[]
+  const headerMenu=Array.isArray(store?.editor?.header?.menu)&&store.editor.header.menu.length?store.editor.header.menu.filter(name=>pages.includes(name)):pages.filter(p=>p!=='Home').slice(0,5)
+  const footerMenu=Array.isArray(store?.editor?.footer?.menu)?store.editor.footer.menu.filter(name=>pages.includes(name)):[]
+  for(const name of [...visualPages.map(p=>p.name),'Blog']){
+    if(name!=='Home'&&pages.includes(name)&&!headerMenu.includes(name)&&!footerMenu.includes(name))footerMenu.push(name)
+  }
   const currency=store?.settings?.currency||'PHP'
   const itemCount=cart.reduce((n,x)=>n+x.quantity,0)
   const subtotal=cart.reduce((sum,x)=>sum+Number(x.price||0)*x.quantity,0)
@@ -269,8 +272,11 @@ function pageNamesOf(store){
   const visual=visualPagesOf(store)
   const pageMeta=store?.editor?.pageMeta||{}
   const policyPages=[store?.settings?.privacyPolicy&&'Privacy',store?.settings?.termsPolicy&&'Terms',store?.settings?.refundPolicy&&'Refund Policy'].filter(Boolean)
-  const source=visual.length?visual.map(p=>p.name):(Array.isArray(store?.pages)?store.pages:Array.isArray(store?.onboarding?.pages)?store.onboarding.pages:[]).filter(name=>typeof name==='string')
-  return Array.from(new Set(['Home',...source,'Shop',...policyPages])).filter(p=>visual.length||p==='Home'||p==='Shop'||policyPages.includes(p)||pageMeta[p]?.visible!==false)
+  const standard=Array.isArray(store?.pages)?store.pages:store?.onboarding?.pages
+  const visible=(Array.isArray(standard)?standard:[]).filter(name=>
+    typeof name==='string'&&pageMeta[name]?.visible!==false)
+  if(store?.blog_posts?.length&&pageMeta.Blog?.visible!==false)visible.push('Blog')
+  return [...new Set(['Home',...visual.map(p=>p.name),...visible,'Shop',...policyPages])]
 }
 
 function Home({store,products,currency,onShop,onAdd,onOpen}) {
@@ -400,13 +406,30 @@ function Checkout({store,cart,currency,paymentOptions={},onClose,onComplete}) {
   const submit=async()=>{
     setBusy(true);setError('')
     try{
-      const data=await publicAction('checkout',{slug:store.slug,buyer,shipping_address:address,discount_code:discount,payment_provider:provider==='manual'?'':provider,items:cart.map(x=>({product_id:x.id,quantity:x.quantity}))})
-      setTotals(data.totals)
+      const data=await publicAction(totals?'checkout':'checkout-review',{
+        slug:store.slug,buyer,shipping_address:address,discount_code:discount,
+        payment_provider:provider==='manual'?'':provider,
+        items:cart.map(x=>({product_id:x.id,quantity:x.quantity})),
+        expected_total:totals?.total
+      })
+      if(!totals){
+        if(!Number.isFinite(data?.totals?.total))throw new Error('Could not confirm the order total. Try again.')
+        setTotals(data.totals)
+        return
+      }
+      if(!data?.order)throw new Error('Order confirmation unavailable. Check with the shop before trying again.')
       if(data?.payment?.checkout_url){window.location.assign(data.payment.checkout_url);return}
       onComplete(data.order,data.warning||data?.payment?.error||'')
-    }catch(err){setError(err.message)}finally{setBusy(false)}
+    }catch(err){setTotals(null);setError(err.message)}finally{setBusy(false)}
   }
-  return <Modal title="Checkout" onClose={onClose}><div className="modal-form">{error&&<div className="auth-message auth-error">{error}</div>}<div className="form-grid two"><Field label="Name"><input value={buyer.name} onChange={e=>setBuyer({...buyer,name:e.target.value})}/></Field><Field label="Email"><input type="email" value={buyer.email} onChange={e=>setBuyer({...buyer,email:e.target.value})}/></Field></div><Field label="Phone"><input value={buyer.phone} onChange={e=>setBuyer({...buyer,phone:e.target.value})}/></Field><Field label="Address"><input value={address.line1} onChange={e=>setAddress({...address,line1:e.target.value})}/></Field><div className="form-grid two"><Field label="City"><input value={address.city} onChange={e=>setAddress({...address,city:e.target.value})}/></Field><Field label="Region"><input value={address.region} onChange={e=>setAddress({...address,region:e.target.value})}/></Field></div><div className="form-grid two"><Field label="Postal code"><input value={address.postal_code} onChange={e=>setAddress({...address,postal_code:e.target.value})}/></Field><Field label="Discount code"><input value={discount} onChange={e=>setDiscount(e.target.value.toUpperCase())}/></Field></div><Field label="Payment method"><select value={provider} onChange={e=>setProvider(e.target.value)}>{paymentOptions.stripe&&<option value="stripe">Card / Stripe</option>}{paymentOptions.paypal&&<option value="paypal">PayPal</option>}<option value="manual">Manual / pay later</option></select></Field><div className="checkout-note">{provider==='manual'?'Your order will be created with payment Pending.':`You will continue to ${provider==='stripe'?'secure card checkout':'PayPal'} to complete payment.`}</div>{totals&&<strong>{money(totals.total,currency)}</strong>}<div className="modal-actions"><button className="btn btn-secondary" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy||!buyer.name||!buyer.email} onClick={submit}>{busy?'Creating order…':provider==='manual'?'Place order':'Continue to payment'}</button></div></div></Modal>
+  return <Modal title="Checkout" onClose={onClose}><div className="modal-form" onChangeCapture={()=>setTotals(null)}><fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:'grid',gap:12}}>{error&&<div className="auth-message auth-error">{error}</div>}<div className="form-grid two"><Field label="Name"><input value={buyer.name} onChange={e=>setBuyer({...buyer,name:e.target.value})}/></Field><Field label="Email"><input type="email" value={buyer.email} onChange={e=>setBuyer({...buyer,email:e.target.value})}/></Field></div><Field label="Phone"><input value={buyer.phone} onChange={e=>setBuyer({...buyer,phone:e.target.value})}/></Field><Field label="Address"><input value={address.line1} onChange={e=>setAddress({...address,line1:e.target.value})}/></Field><div className="form-grid two"><Field label="City"><input value={address.city} onChange={e=>setAddress({...address,city:e.target.value})}/></Field><Field label="Region"><input value={address.region} onChange={e=>setAddress({...address,region:e.target.value})}/></Field></div><div className="form-grid two"><Field label="Postal code"><input value={address.postal_code} onChange={e=>setAddress({...address,postal_code:e.target.value})}/></Field><Field label="Discount code"><input value={discount} onChange={e=>setDiscount(e.target.value.toUpperCase())}/></Field></div><Field label="Payment method"><select value={provider} onChange={e=>setProvider(e.target.value)}>{paymentOptions.stripe&&<option value="stripe">Card / Stripe</option>}{paymentOptions.paypal&&<option value="paypal">PayPal</option>}<option value="manual">Manual / pay later</option></select></Field><div className="checkout-note">{provider==='manual'?'Your order will be created with payment Pending.':`You will continue to ${provider==='stripe'?'secure card checkout':'PayPal'} to complete payment.`}</div>{totals&&<section aria-label="Order summary" aria-live="polite">
+    {totals.items.map(item=><p key={item.product_id}>{item.name} × {item.quantity} — {money(item.line_total,currency)}</p>)}
+    <p>Subtotal {money(totals.subtotal,currency)}</p>
+    {totals.discountAmount>0&&<p>Discount −{money(totals.discountAmount,currency)}</p>}
+    <p>Shipping {money(totals.shippingAmount,currency)}</p>
+    <p>Tax {money(totals.taxAmount,currency)}</p>
+    <strong>Total {money(totals.total,currency)}</strong>
+  </section><div className="modal-actions"><button className="btn btn-secondary" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy||!buyer.name||!buyer.email} onClick={submit}>{busy?'Please wait…':!totals?'Review order':provider==='manual'?'Place order':'Continue to payment'}</button></div></fieldset></div></Modal>
 }
 
 function GenericPage({store,name,data,features,onNavigate,products=[],currency='PHP',onAdd,onOpen}) {

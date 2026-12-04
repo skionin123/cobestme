@@ -4,15 +4,20 @@ export function calculateCheckout(snapshot, body, now=Date.now()) {
   const items = []
   const inventoryIssues = []
 
+  const quantities = new Map()
   for (const row of requested) {
-    const product = catalog.find(p => String(p.id) === String(row?.product_id) && p.status === 'Active')
-    if (!product) continue
-
+    const id = String(row?.product_id)
     const rawQuantity = Number(row?.quantity)
     const requestedQuantity = Number.isFinite(rawQuantity)
       ? Math.max(1, Math.min(99, Math.floor(rawQuantity)))
       : 1
 
+    quantities.set(id, (quantities.get(id) || 0) + requestedQuantity)
+  }
+
+  for (const [id, requestedQuantity] of quantities) {
+    const product = catalog.find(p => String(p.id) === id && p.status === 'Active')
+    if (!product) continue
     const rawInventory = product.inventory
     const inventoryNumber = rawInventory == null || rawInventory === '' ? null : Number(rawInventory)
     const inventory = inventoryNumber == null
