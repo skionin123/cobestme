@@ -429,7 +429,7 @@ function Checkout({store,cart,currency,paymentOptions={},onClose,onComplete}) {
     <p>Shipping {money(totals.shippingAmount,currency)}</p>
     <p>Tax {money(totals.taxAmount,currency)}</p>
     <strong>Total {money(totals.total,currency)}</strong>
-  </section><div className="modal-actions"><button className="btn btn-secondary" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy||!buyer.name||!buyer.email} onClick={submit}>{busy?'Please wait…':!totals?'Review order':provider==='manual'?'Place order':'Continue to payment'}</button></div></fieldset></div></Modal>
+  </section>}<div className="modal-actions"><button className="btn btn-secondary" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy||!buyer.name||!buyer.email} onClick={submit}>{busy?'Please wait…':!totals?'Review order':provider==='manual'?'Place order':'Continue to payment'}</button></div></fieldset></div></Modal>
 }
 
 function GenericPage({store,name,data,features,onNavigate,products=[],currency='PHP',onAdd,onOpen}) {
